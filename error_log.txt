@@ -1,0 +1,5 @@
+2026-02-16 08:34:47.540249: Ошибка загрузки PDF: Traceback (most recent call last):
+  File "C:\Projects\16.02.26 NexTT\next1.4.py", line 8403, in pdf_worker
+    from pdf_parser import PDFParser
+ModuleNotFoundError: No module named 'pdf_parser'
+
