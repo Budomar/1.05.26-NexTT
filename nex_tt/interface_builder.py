@@ -1,4 +1,5 @@
 """Построение главного окна и матрицы радиаторов."""
+import os
 import tkinter as tk
 import webbrowser
 from tkinter import filedialog, messagebox, ttk
@@ -23,34 +24,78 @@ class InterfaceBuilder:
 
     def setup_window_geometry(self):
         """
-        Упрощенная настройка геометрии - гарантирует видимость окна
+        Настройка геометрии окна с учетом DPI и полного отображения матрицы
         """
+        import ctypes
+        
         # 1. Сначала полностью скрываем окно
         self.root.withdraw()
+        
         # 2. Устанавливаем иконку
         try:
             icon_path = self.app.resource_path("icon.ico")
             self.root.iconbitmap(icon_path)
         except Exception as e:
             print(f"Не удалось установить иконку: {e}")
-        # 3. Ждем полного создания интерфейса
+        
+        # 3. Включаем поддержку DPI для Windows
+        try:
+            # Для Windows 8.1+ и Windows 10/11
+            ctypes.windll.shcore.SetProcessDpiAwareness(2)  # Per-Monitor DPI Awareness
+        except:
+            try:
+                # Для Windows Vista+
+                ctypes.windll.user32.SetProcessDPIAware()
+            except:
+                pass  # Если не получилось, продолжаем без DPI awareness
+        
+        # 4. Ждем полного создания интерфейса и обновления матрицы
         self.root.update_idletasks()
-        # 4. Получаем размеры
+        
+        # 5. Получаем размеры экрана с учетом DPI
         screen_width = self.root.winfo_screenwidth()
         screen_height = self.root.winfo_screenheight()
-        # 5. Рассчитываем размеры окна
+        
+        # 6. Рассчитываем требуемые размеры для матрицы
         main_frame = self.root.winfo_children()[0]
-        required_width = main_frame.winfo_reqwidth()
-        required_height = main_frame.winfo_reqheight()
-        # Устанавливаем ширину окна равной ширине экрана
-        window_width = screen_width
-        # Вычисляем высоту окна (добавляем немного для рамок)
-        window_height = required_height + 10
-        # Ограничиваем максимальную высоту
-        max_height = int(screen_height * 0.8)
-        if window_height > max_height:
-            window_height = max_height
-        # 6. Вычисляем позицию
+        matrix_frame = self.app.scrollable_matrix_frame
+        
+        # Обновляем геометрию матрицы перед расчетом
+        matrix_frame.update_idletasks()
+        
+        # Получаем количество строк и столбцов в матрице
+        n_rows = len(matrix_frame.grid_slaves(row=0))  # Заголовки столбцов
+        n_cols = len([w for w in matrix_frame.grid_slaves(col=0) if w.grid_info().get('row', 0) > 0])  # Заголовки строк
+        
+        # Вычисляем требуемую ширину и высоту матрицы
+        # Каждая ячейка имеет minsize=65, заголовки тоже занимают место
+        cell_width = 70  # С запасом на padding
+        cell_height = 35  # С запасом на padding
+        header_height = 30
+        header_width = 60
+        
+        # Общая ширина = заголовок строки + все столбцы
+        matrix_req_width = header_width + (n_cols * cell_width)
+        # Общая высота = заголовок столбца + все строки  
+        matrix_req_height = header_height + (n_rows * cell_height)
+        
+        # Добавляем отступы контейнера
+        container_padding_x = 20
+        container_padding_y = 20
+        
+        # Размеры панели настроек и нижней панели
+        settings_height = self.app.settings_frame.winfo_reqheight() if hasattr(self.app, 'settings_frame') else 60
+        bottom_height = self.app.bottom_panel.winfo_reqheight() if hasattr(self.app, 'bottom_panel') else 50
+        
+        # Итоговая требуемая ширина и высота окна
+        required_width = matrix_req_width + container_padding_x
+        required_height = settings_height + matrix_req_height + bottom_height + container_padding_y
+        
+        # 7. Устанавливаем ширину окна (но не больше экрана)
+        window_width = min(required_width, screen_width)
+        window_height = min(required_height, int(screen_height * 0.9))  # Максимум 90% высоты экрана
+        
+        # 8. Вычисляем позицию
         if self.app.window_position_var.get():  # Сверху
             x = 0
             y = 0
@@ -64,14 +109,22 @@ class InterfaceBuilder:
                 # Стандартное положение
                 x = 0
                 y = screen_height - window_height - 60  # 60 пикселей отступа
-        # 7. Устанавливаем геометрию
+        
+        # Корректируем, чтобы окно не уходило за правый край
+        if x + window_width > screen_width:
+            x = max(0, screen_width - window_width)
+        
+        # 9. Устанавливаем геометрию
         self.root.geometry(f"{window_width}x{window_height}+{x}+{y}")
-        # 8. Минимальные и максимальные размеры
-        self.root.minsize(required_width, required_height)
+        
+        # 10. Минимальные и максимальные размеры
+        self.root.minsize(int(required_width * 0.8), int(required_height * 0.8))
         self.root.maxsize(screen_width, screen_height)
-        # 9. Показываем окно
+        
+        # 11. Показываем окно
         self.root.deiconify()
         self.root.focus_force()
+        
         # 🔥 ПОСЛЕДНЯЯ ПРОВЕРКА И КОРРЕКЦИЯ
         def final_adjustment():
             if not self.app.window_position_var.get():  # Только если окно снизу
@@ -87,6 +140,7 @@ class InterfaceBuilder:
                         new_y = 0
                     self.root.geometry(f"+{x}+{new_y}")
                     print(f"[INITIAL ADJUST] Adjusted to y={new_y}")
+        
         self.root.after(200, final_adjustment)
 
     def setup_styles(self):
@@ -195,8 +249,8 @@ class InterfaceBuilder:
         """
         # 1. Создаем главный контейнер (основной фрейм)
         main_frame = ttk.Frame(self.root)
-        # Убираем expand=True, чтобы фрейм не растягивался
-        main_frame.pack(fill="both", padx=2, pady=2)
+        # Используем fill="both" и expand=True для полного заполнения окна
+        main_frame.pack(fill="both", expand=True, padx=2, pady=2)
 
         # 2. Создаем верхнюю панель (меню)
         self.create_top_panel(main_frame)
@@ -979,11 +1033,12 @@ class InterfaceBuilder:
 
     def create_matrix_container(self, parent):
         """
-        Создает контейнер для матрицы радиаторов
+        Создает контейнер для матрицы радиаторов.
+        Матрица всегда видна целиком без прокрутки.
         """
         self.app.matrix_container = ttk.Frame(parent)
-        # Убираем expand=True
-        self.app.matrix_container.pack(fill="x", padx=2, pady=2)
+        # Используем fill="both" и expand=True, чтобы контейнер занимал всё доступное место
+        self.app.matrix_container.pack(fill="both", expand=True, padx=2, pady=2)
 
         # УБИРАЕМ ВЕРТИКАЛЬНЫЙ ТЕКСТ "высота радиаторов, мм"
         # Вместо Canvas оставляем просто пустой фрейм для отступов
@@ -998,6 +1053,10 @@ class InterfaceBuilder:
         self.app.matrix_container.columnconfigure(0, weight=0)  # Пустой фрейм фиксирован
         self.app.matrix_container.columnconfigure(1, weight=1)  # Матрица растягивается
         self.app.matrix_container.rowconfigure(0, weight=1)
+        
+        # 🔥 ВАЖНО: Настраиваем растяжение для полного отображения матрицы
+        # Разрешаем основному окну изменять размер под содержимое
+        self.root.pack_propagate(False)  # Запрещаем главному окну сжиматься
 
     def create_image_tooltip(self, parent, image_path):
         """
@@ -1126,6 +1185,10 @@ class InterfaceBuilder:
         # Уменьшаем высоту строк
         for i in range(len(heights) + 1):
             self.app.scrollable_matrix_frame.rowconfigure(i, minsize=30)
+        
+        # 🔥 ВАЖНО: После создания матрицы обновляем геометрию окна
+        # чтобы окно точно вмещало всю матрицу без прокрутки
+        self.root.after(100, lambda: self.setup_window_geometry())
 
     def highlight_headers(self, row, column):
         """
