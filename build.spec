@@ -1,6 +1,6 @@
 # -*- mode: python ; coding: utf-8 -*-
 
-from PyInstaller.utils.hooks import collect_data_files
+from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 import os
 
 block_cipher = None
@@ -59,6 +59,11 @@ try:
 except ImportError:
     print("Предупреждение: PyMuPDF не установлен")
 
+try:
+    _nex_tt_hidden = collect_submodules("nex_tt")
+except Exception:
+    _nex_tt_hidden = []
+
 a = Analysis(
     ['next1.51.py'],  
     pathex=[os.getcwd()],  
@@ -97,7 +102,10 @@ a = Analysis(
         'fitz',         # PyMuPDF
         'pymupdf',      # Альтернативное имя PyMuPDF
         'frontend',     # Модуль PyMuPDF
-    ],
+        'pdfplumber',
+        'nex_tt',
+        'spec_normalizer',
+    ] + _nex_tt_hidden,
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],

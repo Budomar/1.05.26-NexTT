@@ -1,0 +1,17 @@
+# NexTT — основные зависимости приложения
+pandas>=2.0
+numpy>=1.24
+openpyxl>=3.1
+pyperclip>=1.8
+chardet>=5.0
+
+# PDF (желательно для полной функциональности)
+pdfplumber>=0.10
+PyMuPDF>=1.23
+Pillow>=10.0
+
+# Старые Excel .xls
+xlrd>=2.0
+
+# Сборка exe (опционально, только для разработчика)
+# pyinstaller>=6.0
